@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job AutoBot</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --border: #2e2e40;
+      --accent: #6c63ff;
+      --accent2: #a78bfa;
+      --green: #34d399;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      width: 220px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 24px 16px;
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 32px; padding-left: 4px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px; background: var(--accent);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .logo-text { font-size: 17px; font-weight: 700; color: var(--text); }
+    .logo-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px;
+      cursor: pointer; font-size: 14px; font-weight: 500;
+      color: var(--muted); transition: all .2s;
+      margin-bottom: 4px;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: var(--accent); color: #fff; }
+    .nav-item .icon { font-size: 18px; width: 22px; text-align: center; }
+
+    .sidebar-bottom { margin-top: auto; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); display: inline-block; margin-right: 6px;
+      transition: background .3s;
+    }
+    .status-dot.scanning { background: var(--yellow); animation: pulse 1s infinite; }
+    .status-dot.ok { background: var(--green); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── MAIN ── */
+    .main {
+      margin-left: 220px;
+      min-height: 100vh;
+      padding: 32px;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── WIZARD ── */
+    .wizard {
+      max-width: 640px; margin: 40px auto;
+    }
+    .wizard-header {
+      text-align: center; margin-bottom: 40px;
+    }
+    .wizard-header h1 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+    .wizard-header p { color: var(--muted); font-size: 15px; }
+
+    .step { display: none; }
+    .step.active { display: block; animation: fadeIn .3s; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+    .step-label {
+      font-size: 12px; font-weight: 600; color: var(--accent2);
+      letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px;
+    }
+    .step h2 { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
+
+    .options-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px; margin-bottom: 32px;
+    }
+    .options-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+
+    .option-btn {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: all .2s;
+      color: var(--text);
+    }
+    .option-btn:hover { border-color: var(--accent2); background: var(--surface2); }
+    .option-btn.selected { border-color: var(--accent); background: rgba(108,99,255,.15); }
+    .option-btn.selected::after {
+      content: '✓';
+      position: absolute; top: 6px; right: 8px;
+      font-size: 11px; font-weight: 800;
+      color: var(--accent); background: rgba(108,99,255,.2);
+      border-radius: 50%; width: 18px; height: 18px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .option-btn { position: relative; }
+    .option-btn .opt-icon { font-size: 26px; margin-bottom: 8px; }
+    .option-btn .opt-label { font-size: 13px; font-weight: 600; }
+    .option-btn .opt-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .selection-hint {
+      font-size: 12px; color: var(--muted); margin-bottom: 14px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .selection-hint .hint-badge {
+      background: rgba(108,99,255,.2); color: var(--accent2);
+      border-radius: 20px; padding: 2px 10px;
+      font-weight: 700; font-size: 12px;
+    }
+
+    .step-actions {
+      display: flex; gap: 12px; justify-content: flex-end;
+    }
+    .btn {
+      padding: 12px 28px; border-radius: 10px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      border: none; transition: all .2s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #5a52e8; }
+    .btn-ghost { background: var(--surface2); color: var(--text); }
+    .btn-ghost:hover { background: var(--border); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .progress-bar {
+      height: 4px; background: var(--border); border-radius: 2px;
+      margin-bottom: 40px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: var(--accent);
+      border-radius: 2px; transition: width .4s;
+    }
+
+    .input-field {
+      width: 100%; background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      color: var(--text); font-size: 15px;
+      outline: none; transition: border .2s;
+      margin-bottom: 16px;
+    }
+    .input-field:focus { border-color: var(--accent); }
+    .input-field::placeholder { color: var(--muted); }
+
+    .upload-area {
+      border: 2px dashed var(--border);
+      border-radius: 14px; padding: 28px;
+      text-align: center; cursor: pointer;
+      transition: all .2s; margin-bottom: 16px;
+    }
+    .upload-area:hover, .upload-area.drag { border-color: var(--accent); background: rgba(108,99,255,.05); }
+    .upload-area .upload-icon { font-size: 32px; margin-bottom: 8px; }
+    .upload-area p { color: var(--muted); font-size: 13px; }
+    .upload-area strong { color: var(--text); font-size: 14px; }
+    #cv-input { display: none; }
+
+    /* CV Cards */
+    .cv-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .cv-card {
+      background: var(--surface); border: 2px solid var(--border);
+      border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 14px;
+      cursor: pointer; transition: all .2s;
+    }
+    .cv-card:hover { border-color: var(--accent2); }
+    .cv-card.active-cv { border-color: var(--accent); background: rgba(108,99,255,.1); }
+    .cv-card .cv-icon {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: rgba(108,99,255,.15); display: flex;
+      align-items: center; justify-content: center; font-size: 20px;
+      flex-shrink: 0;
+    }
+    .cv-card.active-cv .cv-icon { background: rgba(108,99,255,.3); }
+    .cv-card .cv-info { flex: 1; min-width: 0; }
+    .cv-card .cv-name {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cv-card .cv-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .cv-card .cv-active-badge {
+      font-size: 11px; font-weight: 700; color: var(--accent);
+      background: rgba(108,99,255,.2); border-radius: 20px;
+      padding: 3px 10px; flex-shrink: 0;
+    }
+    .cv-card .cv-delete {
+      width: 28px; height: 28px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--muted); font-size: 16px;
+      background: transparent; border: none; flex-shrink: 0;
+      transition: all .2s;
+    }
+    .cv-card .cv-delete:hover { color: var(--red); background: rgba(248,113,113,.1); }
+
+    /* ── DASHBOARD ── */
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    .page-header h1 { font-size: 24px; font-weight: 800; }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 16px; margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+    }
+    .stat-card .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+    .stat-card .stat-value { font-size: 32px; font-weight: 800; margin-top: 6px; }
+    .stat-card .stat-value.green { color: var(--green); }
+    .stat-card .stat-value.yellow { color: var(--yellow); }
+    .stat-card .stat-value.purple { color: var(--accent2); }
+
+    /* ── JOBS TABLE ── */
+    .filters {
+      display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 7px 16px; border-radius: 20px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      border: 2px solid var(--border); background: var(--surface);
+      color: var(--muted); transition: all .2s;
+    }
+    .filter-btn:hover { border-color: var(--accent2); color: var(--text); }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,.1); }
+
+    .jobs-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .job-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 20px;
+      transition: border .2s; cursor: default;
+    }
+    .job-card:hover { border-color: var(--accent2); }
+
+    .job-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .job-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .job-company { font-size: 13px; color: var(--muted); }
+    .job-meta { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+    .tag {
+      padding: 3px 10px; border-radius: 6px;
+      font-size: 11px; font-weight: 600;
+    }
+    .tag.linkedin { background: rgba(10,102,194,.2); color: #60a5fa; }
+    .tag.indeed { background: rgba(74,222,128,.15); color: var(--green); }
+    .tag.computrabajo { background: rgba(251,191,36,.15); color: var(--yellow); }
+    .tag.status-new { background: rgba(108,99,255,.15); color: var(--accent2); }
+    .tag.status-applied { background: rgba(52,211,153,.15); color: var(--green); }
+    .tag.status-ignored { background: rgba(100,116,139,.15); color: var(--muted); }
+    .tag.status-interview { background: rgba(251,191,36,.2); color: var(--yellow); }
+    .tag.score { background: var(--surface2); color: var(--text); }
+
+    .job-actions { display: flex; gap: 6px; }
+    .action-btn {
+      padding: 6px 14px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      border: none; transition: all .2s;
+    }
+    .action-btn.apply { background: var(--accent); color: #fff; }
+    .action-btn.apply:hover { background: #5a52e8; }
+    .action-btn.open { background: var(--surface2); color: var(--text); }
+    .action-btn.open:hover { background: var(--border); }
+    .action-btn.ignore { background: transparent; color: var(--muted); }
+    .action-btn.ignore:hover { color: var(--red); }
+
+    /* ── SCAN PANEL ── */
+    .scan-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px; max-width: 560px;
+    }
+    .scan-panel h2 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .scan-panel p { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+
+    .scan-log {
+      background: var(--bg); border-radius: 10px; padding: 16px;
+      font-size: 13px; font-family: monospace; line-height: 1.8;
+      min-height: 100px; max-height: 240px; overflow-y: auto;
+      color: var(--text); margin-top: 16px;
+    }
+    .log-line { color: var(--muted); }
+    .log-line.success { color: var(--green); }
+    .log-line.error { color: var(--red); }
+
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+      border-radius: 50%; animation: spin .8s linear infinite;
+      margin-right: 6px; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-state p { font-size: 15px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🤖</div>
+    <div>
+      <div class="logo-text">Job AutoBot</div>
+      <div class="logo-sub">v1.0</div>
+    </div>
+  </div>
+
+  <div class="nav-item active" data-page="wizard" onclick="showPage('wizard', this)">
+    <span class="icon">⚙️</span> Configurar
+  </div>
+  <div class="nav-item" data-page="dashboard" onclick="showPage('dashboard', this)">
+    <span class="icon">📊</span> Dashboard
+  </div>
+  <div class="nav-item" data-page="jobs" onclick="showPage('jobs', this)">
+    <span class="icon">💼</span> Ofertas
+  </div>
+  <div class="nav-item" data-page="scan" onclick="showPage('scan', this)">
+    <span class="icon">🔍</span> Buscar Ahora
+  </div>
+  <div class="nav-item" data-page="autoapply" onclick="showPage('autoapply', this)">
+    <span class="icon">🤖</span> Auto-Aplicar
+  </div>
+  <div class="nav-item" data-page="credentials" onclick="showPage('credentials', this)">
+    <span class="icon">🔑</span> Credenciales
+  </div>
+
+  <div class="sidebar-bottom">
+    <div class="nav-item" style="cursor:default;">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-label" style="font-size:13px;">Inactivo</span>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- ══════ WIZARD PAGE ══════ -->
+  <div class="page active" id="page-wizard">
+    <div class="wizard">
+      <div class="wizard-header">
+        <h1>Configura tu Bot 🚀</h1>
+        <p>Responde 5 preguntas y el bot buscará trabajo por ti automáticamente</p>
+      </div>
+
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width:20%"></div>
+      </div>
+
+      <!-- STEP 1: País -->
+      <div class="step active" id="step-1">
+        <div class="step-label">Paso 1 de 5</div>
+        <h2>¿En qué país buscas trabajo?</h2>
+        <div class="selection-hint">
+          Puedes seleccionar varios países
+          <span class="hint-badge" id="country-count" style="display:none">0 seleccionados</span>
+        </div>
+        <div class="options-grid" id="country-grid">
+          <div class="option-btn" onclick="toggleOption('country', 'colombia', this)">
+            <div class="opt-icon">🇨🇴</div>
+            <div class="opt-label">Colombia</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'mexico', this)">
+            <div class="opt-icon">🇲🇽</div>
+            <div class="opt-label">México</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'argentina', this)">
+            <div class="opt-icon">🇦🇷</div>
+            <div class="opt-label">Argentina</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'españa', this)">
+            <div class="opt-icon">🇪🇸</div>
+            <div class="opt-label">España</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'chile', this)">
+            <div class="opt-icon">🇨🇱</div>
+            <div class="opt-label">Chile</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'peru', this)">
+            <div class="opt-icon">🇵🇪</div>
+            <div class="opt-label">Perú</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'usa', this)">
+            <div class="opt-icon">🇺🇸</div>
+            <div class="opt-label">USA</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('country', 'remoto', this)">
+            <div class="opt-icon">🌎</div>
+            <div class="opt-label">Remoto</div>
+            <div class="opt-sub">Cualquier país</div>
+          </div>
+        </div>
+        <div class="step-actions">
+          <button class="btn btn-primary" id="btn-1" onclick="goStep(2)" disabled>Siguiente →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: Rol -->
+      <div class="step" id="step-2">
+        <div class="step-label">Paso 2 de 5</div>
+        <h2>¿Qué tipo de rol buscas?</h2>
+        <div class="selection-hint">
+          Puedes seleccionar varios roles
+          <span class="hint-badge" id="role-count" style="display:none">0 seleccionados</span>
+        </div>
+        <div class="options-grid">
+          <div class="option-btn" onclick="toggleOption('role', 'desarrollador frontend', this)">
+            <div class="opt-icon">🎨</div>
+            <div class="opt-label">Frontend</div>
+            <div class="opt-sub">React, Vue, Angular</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'desarrollador backend', this)">
+            <div class="opt-icon">⚙️</div>
+            <div class="opt-label">Backend</div>
+            <div class="opt-sub">Node, Python, Java</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'desarrollador fullstack', this)">
+            <div class="opt-icon">💻</div>
+            <div class="opt-label">Fullstack</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'data scientist', this)">
+            <div class="opt-icon">📊</div>
+            <div class="opt-label">Data Science</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'ingeniero devops', this)">
+            <div class="opt-icon">🔧</div>
+            <div class="opt-label">DevOps</div>
+            <div class="opt-sub">Cloud, CI/CD</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'diseñador UX UI', this)">
+            <div class="opt-icon">🖌️</div>
+            <div class="opt-label">UX/UI</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'project manager', this)">
+            <div class="opt-icon">📋</div>
+            <div class="opt-label">PM / Scrum</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('role', 'mobile developer', this)">
+            <div class="opt-icon">📱</div>
+            <div class="opt-label">Mobile</div>
+            <div class="opt-sub">iOS / Android</div>
+          </div>
+        </div>
+        <input class="input-field" id="custom-role" placeholder="O agrega un rol personalizado y presiona Enter..."
+          onkeydown="addCustomRole(event, this)" />
+        <div id="custom-role-tags" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;"></div>
+        <div class="step-actions">
+          <button class="btn btn-ghost" onclick="goStep(1)">← Atrás</button>
+          <button class="btn btn-primary" id="btn-2" onclick="goStep(3)" disabled>Siguiente →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: CV Upload -->
+      <div class="step" id="step-3">
+        <div class="step-label">Paso 3 de 5</div>
+        <h2>Tus Hojas de Vida</h2>
+
+        <!-- Saved CVs list -->
+        <div class="cv-grid" id="cv-grid"></div>
+
+        <!-- Upload new -->
+        <div class="upload-area" id="upload-area"
+          onclick="document.getElementById('cv-input').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handleCvDrop(event)">
+          <div class="upload-icon">➕</div>
+          <strong>Subir nueva hoja de vida</strong>
+          <p style="margin-top:4px;">PDF, DOC o DOCX • Máx 5MB</p>
+        </div>
+        <input type="file" id="cv-input" accept=".pdf,.doc,.docx" onchange="handleCvUpload(this)" />
+
+        <!-- Upload progress -->
+        <div id="cv-uploading" style="display:none; text-align:center; color:var(--muted); font-size:13px; padding:8px;">
+          <span class="spinner" style="border-color:rgba(108,99,255,.3);border-top-color:var(--accent);"></span>
+          Subiendo...
+        </div>
+
+        <div class="step-actions" style="margin-top:20px;">
+          <button class="btn btn-ghost" onclick="goStep(2)">← Atrás</button>
+          <button class="btn btn-primary" id="btn-3" onclick="goStep(4)">Siguiente →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: Modalidad -->
+      <div class="step" id="step-4">
+        <div class="step-label">Paso 4 de 5</div>
+        <h2>¿Qué modalidad prefieres?</h2>
+        <div class="selection-hint">
+          Puedes seleccionar varias modalidades
+          <span class="hint-badge" id="modality-count" style="display:none">0 seleccionados</span>
+        </div>
+        <div class="options-grid cols-2">
+          <div class="option-btn" onclick="toggleOption('modality', 'remote', this)">
+            <div class="opt-icon">🏠</div>
+            <div class="opt-label">100% Remoto</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('modality', 'hybrid', this)">
+            <div class="opt-icon">🔄</div>
+            <div class="opt-label">Híbrido</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('modality', 'onsite', this)">
+            <div class="opt-icon">🏢</div>
+            <div class="opt-label">Presencial</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('modality', 'all', this)">
+            <div class="opt-icon">🌐</div>
+            <div class="opt-label">Cualquiera</div>
+          </div>
+        </div>
+        <div class="step-actions">
+          <button class="btn btn-ghost" onclick="goStep(3)">← Atrás</button>
+          <button class="btn btn-primary" id="btn-4" onclick="goStep(5)" disabled>Siguiente →</button>
+        </div>
+      </div>
+
+      <!-- STEP 5: Experiencia + Carta -->
+      <div class="step" id="step-5">
+        <div class="step-label">Paso 5 de 5</div>
+        <h2>Últimos detalles</h2>
+
+        <p style="font-size:14px; color:var(--muted); margin-bottom:6px;">¿Cuántos años de experiencia tienes?</p>
+        <div class="selection-hint" style="margin-bottom:12px;">
+          Puedes seleccionar varios niveles
+          <span class="hint-badge" id="experience-count" style="display:none">0 seleccionados</span>
+        </div>
+        <div class="options-grid" style="margin-bottom:24px;">
+          <div class="option-btn" onclick="toggleOption('experience', 'junior', this)">
+            <div class="opt-icon">🌱</div>
+            <div class="opt-label">Junior</div>
+            <div class="opt-sub">0-2 años</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('experience', 'mid', this)">
+            <div class="opt-icon">🚀</div>
+            <div class="opt-label">Mid</div>
+            <div class="opt-sub">2-5 años</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('experience', 'senior', this)">
+            <div class="opt-icon">⭐</div>
+            <div class="opt-label">Senior</div>
+            <div class="opt-sub">5+ años</div>
+          </div>
+          <div class="option-btn" onclick="toggleOption('experience', 'lead', this)">
+            <div class="opt-icon">👑</div>
+            <div class="opt-label">Lead / Manager</div>
+          </div>
+        </div>
+
+        <p style="font-size:14px; color:var(--muted); margin-bottom:12px;">Carta de presentación (opcional)</p>
+        <textarea class="input-field" id="cover-letter" rows="4"
+          placeholder="Estimados, me interesa la posición porque..."
+          style="resize:vertical; line-height:1.6;"></textarea>
+
+        <div class="step-actions">
+          <button class="btn btn-ghost" onclick="goStep(4)">← Atrás</button>
+          <button class="btn btn-primary" id="btn-5" onclick="saveConfig()" disabled>🚀 ¡Activar Bot!</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════ DASHBOARD PAGE ══════ -->
+  <div class="page" id="page-dashboard">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <button class="btn btn-primary" onclick="showPage('scan', document.querySelector('[data-page=scan]'))">
+        🔍 Buscar Ahora
+      </button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Encontradas</div>
+        <div class="stat-value" id="stat-total">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Nuevas</div>
+        <div class="stat-value purple" id="stat-new">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Aplicadas</div>
+        <div class="stat-value green" id="stat-applied">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Entrevistas</div>
+        <div class="stat-value yellow" id="stat-interview">—</div>
+      </div>
+    </div>
+
+    <div id="dash-recent"></div>
+  </div>
+
+  <!-- ══════ JOBS PAGE ══════ -->
+  <div class="page" id="page-jobs">
+    <div class="page-header">
+      <h1>Ofertas de Trabajo</h1>
+    </div>
+
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterJobs('all', this)">Todas</button>
+      <button class="filter-btn" onclick="filterJobs('new', this)">Nuevas</button>
+      <button class="filter-btn" onclick="filterJobs('applied', this)">Aplicadas</button>
+      <button class="filter-btn" onclick="filterJobs('interview', this)">Entrevistas</button>
+      <button class="filter-btn" onclick="filterJobs('ignored', this)">Ignoradas</button>
+    </div>
+
+    <div class="filters" style="margin-top:-8px;">
+      <button class="filter-btn" onclick="filterSource('all', this)">Todas las fuentes</button>
+      <button class="filter-btn" onclick="filterSource('linkedin', this)">LinkedIn</button>
+      <button class="filter-btn" onclick="filterSource('indeed', this)">Indeed</button>
+      <button class="filter-btn" onclick="filterSource('computrabajo', this)">Computrabajo</button>
+    </div>
+
+    <div class="jobs-list" id="jobs-list">
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <p>Aún no hay ofertas. Ve a "Buscar Ahora" para empezar.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ SCAN PAGE ══════ -->
+  <div class="page" id="page-scan">
+    <div class="page-header">
+      <h1>Buscar Ofertas</h1>
+    </div>
+
+    <div class="scan-panel">
+      <h2>Escaneo de portales de empleo</h2>
+      <p>El bot buscará en LinkedIn, Indeed y Computrabajo usando tu configuración actual.</p>
+
+      <button class="btn btn-primary" id="scan-btn" onclick="startScan()" style="width:100%;">
+        🔍 Iniciar Búsqueda
+      </button>
+
+      <div class="scan-log" id="scan-log" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- ══════ AUTO-APPLY PAGE ══════ -->
+  <div class="page" id="page-autoapply">
+    <div class="page-header">
+      <h1>Auto-Aplicar <span style="font-size:14px;color:var(--muted);font-weight:400">LinkedIn Easy Apply</span></h1>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+      <!-- Config card -->
+      <div class="scan-panel" style="max-width:none;">
+        <h2>⚙️ Configuración</h2>
+        <p>El bot aplicará automáticamente a ofertas de LinkedIn usando Easy Apply.</p>
+        <div style="margin:20px 0;">
+          <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px;">Máximo de aplicaciones por sesión</label>
+          <input type="number" id="apply-limit" value="10" min="1" max="50"
+            class="input-field" style="margin:0;width:100px;" />
+        </div>
+        <div style="background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:10px;padding:14px;font-size:13px;color:var(--yellow);margin-bottom:20px;">
+          ⚠️ Solo aplica a ofertas con <strong>Easy Apply</strong> activado en LinkedIn.
+          Para cuentas nuevas, empieza con pocos (5-10) para evitar restricciones.
+        </div>
+        <button class="btn btn-primary" id="auto-apply-btn" onclick="startAutoApply()" style="width:100%;font-size:15px;padding:14px;">
+          🤖 Iniciar Auto-Apply
+        </button>
+      </div>
+
+      <!-- Stats card -->
+      <div class="scan-panel" style="max-width:none;" id="auto-apply-stats" style="display:none;">
+        <h2>📊 Sesión actual</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:16px;">
+          <div style="text-align:center;">
+            <div style="font-size:32px;font-weight:800;color:var(--accent2)" id="aa-total">0</div>
+            <div style="font-size:12px;color:var(--muted)">Total</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:32px;font-weight:800;color:var(--green)" id="aa-success">0</div>
+            <div style="font-size:12px;color:var(--muted)">Enviadas</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:32px;font-weight:800;color:var(--red)" id="aa-failed">0</div>
+            <div style="font-size:12px;color:var(--muted)">Fallidas</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress log -->
+    <div class="scan-panel" style="max-width:none;display:none;" id="aa-log-panel">
+      <h2>📋 Progreso en tiempo real</h2>
+      <div class="scan-log" id="aa-log" style="display:block;margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- ══════ CREDENTIALS PAGE ══════ -->
+  <div class="page" id="page-credentials">
+    <div class="page-header">
+      <h1>Credenciales</h1>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:900px;">
+
+      <!-- LinkedIn login -->
+      <div class="scan-panel" style="max-width:none;">
+        <h2>🔗 Cuenta de LinkedIn</h2>
+        <p style="margin-bottom:20px;">El bot usará estas credenciales para iniciar sesión en LinkedIn.</p>
+
+        <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Email de LinkedIn</label>
+        <input class="input-field" type="email" id="cred-email" placeholder="tu@email.com" style="margin-top:6px;" oninput="updateImapHint()" />
+
+        <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Contraseña de LinkedIn</label>
+        <input class="input-field" type="password" id="cred-password" placeholder="Deja vacío para no cambiar" style="margin-top:6px;" />
+        <div id="cred-status" style="font-size:13px;color:var(--green);margin-bottom:12px;display:none;">✓ Contraseña guardada</div>
+
+        <!-- IMAP separator -->
+        <div style="border-top:1px solid var(--border);margin:20px 0;padding-top:20px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <h3 style="font-size:15px;font-weight:700;">📧 Verificación automática por email</h3>
+            <span style="font-size:11px;background:rgba(52,211,153,.15);color:var(--green);border-radius:20px;padding:2px 10px;font-weight:700;">RECOMENDADO</span>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">
+            Cuando LinkedIn pida un código de verificación, el bot lo leerá de tu correo y lo llenará automáticamente.
+          </p>
+
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Contraseña del correo (para leer códigos)</label>
+          <input class="input-field" type="password" id="cred-imap-pass" placeholder="Contraseña de app o de correo" style="margin-top:6px;" />
+          <div id="cred-imap-status" style="font-size:13px;color:var(--green);margin-bottom:8px;display:none;">✓ Contraseña IMAP guardada</div>
+
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <div style="flex:1;">
+              <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Servidor IMAP</label>
+              <input class="input-field" id="cred-imap-host" placeholder="imap.gmail.com" style="margin-top:4px;margin-bottom:0;" />
+            </div>
+            <div style="width:90px;">
+              <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Puerto</label>
+              <input class="input-field" id="cred-imap-port" value="993" style="margin-top:4px;margin-bottom:0;" />
+            </div>
+          </div>
+
+          <!-- Test button -->
+          <button class="btn btn-ghost" id="imap-test-btn" onclick="testImap()" style="width:100%;margin-bottom:10px;">
+            🔌 Probar Conexión al Correo
+          </button>
+          <div id="imap-test-result" style="font-size:13px;border-radius:8px;padding:10px 14px;display:none;margin-bottom:10px;"></div>
+
+          <!-- Gmail app password guide -->
+          <div style="background:rgba(108,99,255,.06);border:1px solid rgba(108,99,255,.2);border-radius:10px;padding:12px;font-size:12px;color:var(--muted);">
+            <strong style="color:var(--text);">¿Usas Gmail?</strong> Debes crear una <strong>Contraseña de Aplicación</strong>:<br>
+            1. Ve a tu cuenta Google → Seguridad → Verificación en 2 pasos<br>
+            2. Al final: <strong>Contraseñas de aplicaciones</strong> → Crear<br>
+            3. Copia las 16 letras y pégalas aquí como contraseña del correo
+          </div>
+        </div>
+
+        <div style="background:rgba(108,99,255,.08);border:1px solid rgba(108,99,255,.3);border-radius:10px;padding:12px;font-size:12px;color:var(--muted);margin-top:12px;">
+          🔒 Todo se guarda en <code style="color:var(--accent2)">./data/credentials.json</code> solo en tu máquina.
+        </div>
+      </div>
+
+      <!-- User profile -->
+      <div class="scan-panel" style="max-width:none;">
+        <h2>👤 Tu Perfil</h2>
+        <p>El bot usa estos datos para llenar los formularios automáticamente.</p>
+        <div style="margin-top:20px;">
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Nombre completo</label>
+          <input class="input-field" id="cred-name" placeholder="Tu nombre" style="margin-top:6px;" />
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Teléfono</label>
+          <input class="input-field" id="cred-phone" placeholder="+57 300 000 0000" style="margin-top:6px;" />
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Ciudad</label>
+          <input class="input-field" id="cred-city" placeholder="Bogotá, Colombia" style="margin-top:6px;" />
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Años de experiencia</label>
+          <input class="input-field" id="cred-exp" placeholder="3" style="margin-top:6px;width:80px;" />
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Salario esperado (mensual)</label>
+          <input class="input-field" id="cred-salary" placeholder="5000000" style="margin-top:6px;width:150px;" />
+          <label style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">URL de LinkedIn</label>
+          <input class="input-field" id="cred-linkedin" placeholder="linkedin.com/in/tunombre" style="margin-top:6px;" />
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;max-width:900px;">
+      <button class="btn btn-primary" onclick="saveCredentials()" style="padding:12px 32px;font-size:15px;">
+        💾 Guardar Credenciales
+      </button>
+      <span id="cred-saved-msg" style="margin-left:16px;color:var(--green);font-size:14px;display:none;">✓ Guardado correctamente</span>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+const config = { countries:[], roles:[], modalities:[], experiences:[], keywords:'' };
+let currentStep = 1;
+let totalSteps = 5;
+let currentStatusFilter = 'all';
+let currentSourceFilter = 'all';
+let scanInterval = null;
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+
+  if (name === 'dashboard') loadDashboard();
+  if (name === 'jobs') loadJobs();
+  if (name === 'credentials') loadCredentials();
+  if (name === 'autoapply') checkAutoApplyStatus();
+}
+
+// ── WIZARD ────────────────────────────────────────────────────────────────
+
+// Multi-select toggle — used for all steps now
+function toggleOption(field, value, el) {
+  const fieldMap = {
+    country: 'countries',
+    role: 'roles',
+    modality: 'modalities',
+    experience: 'experiences',
+  };
+  const arrayField = fieldMap[field];
+  if (!arrayField) return;
+
+  const arr = config[arrayField];
+  const idx = arr.indexOf(value);
+  if (idx === -1) {
+    arr.push(value);
+    el.classList.add('selected');
+  } else {
+    arr.splice(idx, 1);
+    el.classList.remove('selected');
+  }
+
+  // Update counter badge
+  const badge = document.getElementById(field + '-count');
+  if (badge) {
+    badge.style.display = arr.length ? 'inline-block' : 'none';
+    badge.textContent = arr.length === 1 ? '1 seleccionado' : `${arr.length} seleccionados`;
+  }
+
+  // Enable/disable next button
+  const btns = { country:'btn-1', role:'btn-2', modality:'btn-4', experience:'btn-5' };
+  if (btns[field]) document.getElementById(btns[field]).disabled = arr.length === 0;
+}
+
+// Legacy single-select (unused but kept as fallback)
+function selectOption(field, value, el) {
+  toggleOption(field, value, el);
+}
+
+function addCustomRole(event, input) {
+  if (event.key !== 'Enter') return;
+  const val = input.value.trim();
+  if (!val) return;
+  input.value = '';
+
+  if (!config.roles.includes(val)) {
+    config.roles.push(val);
+    const tagsEl = document.getElementById('custom-role-tags');
+    const tag = document.createElement('span');
+    tag.style.cssText = 'background:rgba(108,99,255,.2);color:var(--accent2);border-radius:20px;padding:4px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer';
+    tag.innerHTML = `${val} <span onclick="removeCustomRole('${val}', this.parentElement)" style="color:var(--muted);font-size:15px">×</span>`;
+    tagsEl.appendChild(tag);
+
+    // Update badge
+    const badge = document.getElementById('role-count');
+    badge.style.display = 'inline-block';
+    badge.textContent = config.roles.length === 1 ? '1 seleccionado' : `${config.roles.length} seleccionados`;
+    document.getElementById('btn-2').disabled = false;
+  }
+}
+
+function removeCustomRole(val, el) {
+  config.roles = config.roles.filter(r => r !== val);
+  el.remove();
+  const badge = document.getElementById('role-count');
+  if (config.roles.length === 0) {
+    badge.style.display = 'none';
+    // Check if any grid option is still selected
+    const anySelected = document.querySelectorAll('#step-2 .option-btn.selected').length > 0;
+    document.getElementById('btn-2').disabled = !anySelected;
+  } else {
+    badge.textContent = config.roles.length === 1 ? '1 seleccionado' : `${config.roles.length} seleccionados`;
+  }
+}
+
+function goStep(n) {
+  document.getElementById('step-' + currentStep).classList.remove('active');
+  document.getElementById('step-' + n).classList.add('active');
+  currentStep = n;
+  const pct = (n / totalSteps) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  if (n === 3) loadCvList();
+}
+
+// ── CV MANAGEMENT ─────────────────────────────────────────────────────────
+
+async function loadCvList() {
+  const cvs = await fetch('/api/cvs').then(r => r.json());
+  renderCvGrid(cvs);
+}
+
+function renderCvGrid(cvs) {
+  const grid = document.getElementById('cv-grid');
+  if (!cvs.length) {
+    grid.innerHTML = '';
+    return;
+  }
+  grid.innerHTML = cvs.map(cv => `
+    <div class="cv-card ${cv.active ? 'active-cv' : ''}" id="cvcard-${cv.filename}" onclick="selectCv('${cv.filename}')">
+      <div class="cv-icon">${cv.filename.endsWith('.pdf') ? '📕' : '📘'}</div>
+      <div class="cv-info">
+        <div class="cv-name" title="${cv.display_name}">${cv.display_name}</div>
+        <div class="cv-meta">${cv.size_kb} KB • Subida ${cv.uploaded_at}</div>
+      </div>
+      ${cv.active ? '<span class="cv-active-badge">✓ Activa</span>' : ''}
+      <button class="cv-delete" onclick="deleteCv(event, '${cv.filename}')" title="Eliminar">🗑</button>
+    </div>
+  `).join('');
+}
+
+async function selectCv(filename) {
+  await fetch('/api/cvs/select', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ filename })
+  });
+  await loadCvList();
+  config.cv_uploaded = true;
+}
+
+async function deleteCv(event, filename) {
+  event.stopPropagation();
+  if (!confirm('¿Eliminar esta hoja de vida?')) return;
+  await fetch(`/api/cvs/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+  await loadCvList();
+}
+
+async function handleCvUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  await uploadCvFile(file);
+}
+
+async function handleCvDrop(event) {
+  event.preventDefault();
+  document.getElementById('upload-area').classList.remove('drag');
+  const file = event.dataTransfer.files[0];
+  if (file) await uploadCvFile(file);
+}
+
+async function uploadCvFile(file) {
+  document.getElementById('cv-uploading').style.display = 'block';
+  document.getElementById('upload-area').style.opacity = '0.5';
+
+  const formData = new FormData();
+  formData.append('cv', file);
+  const res = await fetch('/api/upload-cv', { method: 'POST', body: formData });
+  const data = await res.json();
+
+  document.getElementById('cv-uploading').style.display = 'none';
+  document.getElementById('upload-area').style.opacity = '1';
+
+  if (data.status === 'ok') {
+    config.cv_uploaded = true;
+    await loadCvList();
+  }
+}
+
+async function saveConfig() {
+  const rolesStr = config.roles.join(',');
+  const countriesStr = config.countries.join(',');
+  const modalityStr = config.modalities.length ? config.modalities.join(',') : 'all';
+  const experienceStr = config.experiences.length ? config.experiences.join(',') : 'any';
+  const formData = new FormData();
+  formData.append('country', countriesStr);
+  formData.append('role', rolesStr);
+  formData.append('keywords', rolesStr);
+  formData.append('modality', modalityStr);
+  formData.append('experience', experienceStr);
+  formData.append('cover_letter', document.getElementById('cover-letter').value);
+
+  const res = await fetch('/api/config', { method: 'POST', body: formData });
+  const data = await res.json();
+
+  if (data.status === 'ok') {
+    showPage('scan', document.querySelector('[data-page=scan]'));
+    setTimeout(startScan, 500);
+  }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const [stats, jobs] = await Promise.all([
+    fetch('/api/stats').then(r => r.json()),
+    fetch('/api/jobs?status=new').then(r => r.json()),
+  ]);
+
+  document.getElementById('stat-total').textContent = stats.total || 0;
+  document.getElementById('stat-new').textContent = stats.new || 0;
+  document.getElementById('stat-applied').textContent = stats.applied || 0;
+  document.getElementById('stat-interview').textContent = stats.interview || 0;
+
+  const container = document.getElementById('dash-recent');
+  if (!jobs.length) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><p>No hay ofertas nuevas. Inicia una búsqueda.</p></div>';
+    return;
+  }
+
+  container.innerHTML = `
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:16px;">Nuevas Ofertas</h2>
+    <div class="jobs-list">${jobs.slice(0,5).map(renderJobCard).join('')}</div>
+  `;
+}
+
+// ── JOBS ──────────────────────────────────────────────────────────────────
+async function loadJobs() {
+  const url = `/api/jobs?status=${currentStatusFilter}&source=${currentSourceFilter}`;
+  const jobs = await fetch(url).then(r => r.json());
+  const container = document.getElementById('jobs-list');
+
+  if (!jobs.length) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>No hay ofertas en esta categoría.</p></div>';
+    return;
+  }
+
+  container.innerHTML = jobs.map(renderJobCard).join('');
+}
+
+function renderJobCard(j) {
+  const score = j.match_score > 0 ? `<span class="tag score">⚡ ${j.match_score}%</span>` : '';
+  const date = j.found_at ? new Date(j.found_at).toLocaleDateString('es') : '';
+
+  return `
+  <div class="job-card" id="job-${j.id}">
+    <div class="job-top">
+      <div style="flex:1">
+        <div class="job-title">${j.title}</div>
+        <div class="job-company">${j.company} · ${j.location}</div>
+        <div class="job-meta">
+          <span class="tag ${j.source}">${j.source}</span>
+          <span class="tag status-${j.status}">${statusLabel(j.status)}</span>
+          ${score}
+          ${j.salary ? `<span class="tag score">💰 ${j.salary}</span>` : ''}
+          <span style="font-size:11px;color:var(--muted)">${date}</span>
+        </div>
+      </div>
+      <div class="job-actions">
+        ${j.status === 'new' ? `<button class="action-btn apply" onclick="applyJob(${j.id})">Aplicar ✓</button>` : ''}
+        <button class="action-btn open" onclick="window.open('${j.url}','_blank')">Ver</button>
+        <button class="action-btn ignore" onclick="ignoreJob(${j.id})" title="Ignorar">✕</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function statusLabel(s) {
+  const map = { new:'Nueva', applied:'Aplicada', ignored:'Ignorada', interview:'Entrevista', rejected:'Rechazada' };
+  return map[s] || s;
+}
+
+function filterJobs(status, el) {
+  currentStatusFilter = status;
+  document.querySelectorAll('.filters:first-child .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  loadJobs();
+}
+
+function filterSource(source, el) {
+  currentSourceFilter = source;
+  document.querySelectorAll('.filters:nth-child(2) .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  loadJobs();
+}
+
+async function applyJob(id) {
+  const res = await fetch(`/api/jobs/${id}/apply`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+  const data = await res.json();
+  loadJobs();
+  if (data.job_url) window.open(data.job_url, '_blank');
+}
+
+async function ignoreJob(id) {
+  await fetch(`/api/jobs/${id}/status`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ status: 'ignored' })
+  });
+  document.getElementById('job-' + id)?.remove();
+}
+
+// ── SCAN ──────────────────────────────────────────────────────────────────
+async function startScan() {
+  const btn = document.getElementById('scan-btn');
+  const log = document.getElementById('scan-log');
+  log.style.display = 'block';
+  log.innerHTML = '';
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Buscando...';
+
+  document.getElementById('status-dot').className = 'status-dot scanning';
+  document.getElementById('status-label').textContent = 'Escaneando...';
+
+  const res = await fetch('/api/scan', { method: 'POST' });
+  const data = await res.json();
+
+  if (data.status === 'already_running') {
+    addLog('⚠ Ya hay un escaneo en progreso...', '');
+  }
+
+  if (scanInterval) clearInterval(scanInterval);
+  scanInterval = setInterval(pollScanStatus, 1500);
+}
+
+async function pollScanStatus() {
+  const data = await fetch('/api/scan/status').then(r => r.json());
+  const log = document.getElementById('scan-log');
+  const btn = document.getElementById('scan-btn');
+
+  log.innerHTML = data.progress.map(line => {
+    const cls = line.startsWith('✓') ? 'success' : line.startsWith('✗') ? 'error' : '';
+    return `<div class="log-line ${cls}">${line}</div>`;
+  }).join('');
+  log.scrollTop = log.scrollHeight;
+
+  if (!data.running) {
+    clearInterval(scanInterval);
+    btn.disabled = false;
+    btn.innerHTML = '🔍 Iniciar Búsqueda';
+    document.getElementById('status-dot').className = 'status-dot ok';
+    document.getElementById('status-label').textContent = `${data.found} nuevas`;
+  }
+}
+
+function addLog(msg, cls) {
+  const log = document.getElementById('scan-log');
+  log.innerHTML += `<div class="log-line ${cls}">${msg}</div>`;
+}
+
+// ── CREDENTIALS ───────────────────────────────────────────────────────────
+async function loadCredentials() {
+  const creds = await fetch('/api/credentials').then(r => r.json());
+  document.getElementById('cred-email').value = creds.linkedin_email || '';
+  document.getElementById('cred-name').value = creds.name || '';
+  document.getElementById('cred-phone').value = creds.phone || '';
+  document.getElementById('cred-city').value = creds.city || '';
+  document.getElementById('cred-exp').value = creds.years_experience || '';
+  document.getElementById('cred-salary').value = creds.salary_expectation || '';
+  document.getElementById('cred-linkedin').value = creds.linkedin_url || '';
+  document.getElementById('cred-imap-host').value = creds.imap_host || '';
+  document.getElementById('cred-imap-port').value = creds.imap_port || 993;
+  if (creds.has_password) document.getElementById('cred-status').style.display = 'block';
+  if (creds.has_imap_pass) document.getElementById('cred-imap-status').style.display = 'block';
+}
+
+function updateImapHint() {
+  const email = document.getElementById('cred-email').value;
+  const hostField = document.getElementById('cred-imap-host');
+  if (!hostField.value && email.includes('@')) {
+    const domain = email.split('@')[1].toLowerCase();
+    const servers = {
+      'gmail.com': 'imap.gmail.com', 'googlemail.com': 'imap.gmail.com',
+      'outlook.com': 'imap-mail.outlook.com', 'hotmail.com': 'imap-mail.outlook.com',
+      'live.com': 'imap-mail.outlook.com', 'yahoo.com': 'imap.mail.yahoo.com',
+      'icloud.com': 'imap.mail.me.com',
+    };
+    hostField.value = servers[domain] || 'imap.' + domain;
+    hostField.style.color = 'var(--muted)';
+  }
+}
+
+async function testImap() {
+  const btn = document.getElementById('imap-test-btn');
+  const result = document.getElementById('imap-test-result');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Conectando...';
+  result.style.display = 'none';
+
+  const res = await fetch('/api/credentials/test-imap', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      email: document.getElementById('cred-email').value,
+      imap_pass: document.getElementById('cred-imap-pass').value,
+      imap_host: document.getElementById('cred-imap-host').value,
+      imap_port: document.getElementById('cred-imap-port').value,
+    }),
+  });
+  const data = await res.json();
+
+  result.style.display = 'block';
+  if (data.success) {
+    result.style.background = 'rgba(52,211,153,.1)';
+    result.style.border = '1px solid rgba(52,211,153,.3)';
+    result.style.color = 'var(--green)';
+    result.innerHTML = `✓ ${data.message}`;
+    // Auto-fill confirmed host
+    if (data.host) document.getElementById('cred-imap-host').value = data.host;
+  } else {
+    result.style.background = 'rgba(248,113,113,.1)';
+    result.style.border = '1px solid rgba(248,113,113,.3)';
+    result.style.color = 'var(--red)';
+    result.innerHTML = `✗ ${data.message}`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '🔌 Probar Conexión al Correo';
+}
+
+async function saveCredentials() {
+  const payload = {
+    linkedin_email: document.getElementById('cred-email').value,
+    linkedin_password: document.getElementById('cred-password').value,
+    email_imap_pass: document.getElementById('cred-imap-pass').value,
+    imap_host: document.getElementById('cred-imap-host').value,
+    imap_port: document.getElementById('cred-imap-port').value,
+    name: document.getElementById('cred-name').value,
+    phone: document.getElementById('cred-phone').value,
+    city: document.getElementById('cred-city').value,
+    years_experience: document.getElementById('cred-exp').value,
+    salary_expectation: document.getElementById('cred-salary').value,
+    linkedin_url: document.getElementById('cred-linkedin').value,
+  };
+
+  const res = await fetch('/api/credentials', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (data.status === 'ok') {
+    document.getElementById('cred-password').value = '';
+    document.getElementById('cred-imap-pass').value = '';
+    document.getElementById('cred-status').style.display = 'block';
+    document.getElementById('cred-imap-status').style.display = 'block';
+    const msg = document.getElementById('cred-saved-msg');
+    msg.style.display = 'inline';
+    setTimeout(() => msg.style.display = 'none', 3000);
+  }
+}
+
+// ── AUTO-APPLY ─────────────────────────────────────────────────────────────
+let aaInterval = null;
+
+async function startAutoApply() {
+  const limit = document.getElementById('apply-limit').value || 10;
+  const btn = document.getElementById('auto-apply-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Aplicando...';
+
+  document.getElementById('aa-log-panel').style.display = 'block';
+  document.getElementById('auto-apply-stats').style.display = 'block';
+
+  const res = await fetch('/api/auto-apply', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ limit: parseInt(limit) }),
+  });
+  const data = await res.json();
+
+  if (data.error) {
+    alert('❌ ' + data.error);
+    btn.disabled = false;
+    btn.innerHTML = '🤖 Iniciar Auto-Apply';
+    return;
+  }
+
+  document.getElementById('aa-total').textContent = data.total;
+  if (aaInterval) clearInterval(aaInterval);
+  aaInterval = setInterval(checkAutoApplyStatus, 2000);
+}
+
+async function checkAutoApplyStatus() {
+  const data = await fetch('/api/auto-apply/status').then(r => r.json());
+  const log = document.getElementById('aa-log');
+
+  document.getElementById('aa-total').textContent = data.total || 0;
+  document.getElementById('aa-success').textContent = data.success || 0;
+  document.getElementById('aa-failed').textContent = data.failed || 0;
+
+  if (data.progress && data.progress.length) {
+    document.getElementById('aa-log-panel').style.display = 'block';
+    document.getElementById('auto-apply-stats').style.display = 'block';
+    log.innerHTML = data.progress.map(line => {
+      const cls = line.startsWith('✅') ? 'success' : line.startsWith('❌') ? 'error' : '';
+      return `<div class="log-line ${cls}">${line}</div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+  }
+
+  if (!data.running && aaInterval) {
+    clearInterval(aaInterval);
+    aaInterval = null;
+    const btn = document.getElementById('auto-apply-btn');
+    btn.disabled = false;
+    btn.innerHTML = '🤖 Iniciar Auto-Apply';
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+async function init() {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  if (cfg.country) {
+    showPage('dashboard', document.querySelector('[data-page=dashboard]'));
+  }
+  // Pre-load CV list in case user navigates to step 3
+  loadCvList();
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Credentials & sensitive data
+data/credentials.json
+
+# Database
+data/jobs.db
+
+# CVs uploaded
+data/cv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
